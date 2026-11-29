@@ -218,6 +218,13 @@ table.stat .muted { color: var(--faint); }
 .leader-row .nm { flex: 1; font-weight: 700; }
 .leader-row .val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 700; }
 .leader-row.top .leader-rank { color: #000; font-weight: 700; }
+.leader-card h3 a.leader-title-link { color: inherit; }
+.leader-card h3 a.leader-title-link:hover { color: var(--link); text-decoration: underline; }
+.leader-mode { display: inline-flex; gap: 0; margin: -4px 0 14px; border: 1px solid var(--border-md); border-radius: 3px; overflow: hidden; }
+.lm-btn { background: var(--surface); border: 0; border-right: 1px solid var(--border-md); padding: 5px 14px;
+  font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.lm-btn:last-child { border-right: 0; }
+.lm-btn.on { background: var(--navy, #00529b); color: #fff; }
 
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: 13px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }

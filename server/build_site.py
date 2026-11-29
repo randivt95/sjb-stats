@@ -1379,21 +1379,37 @@ MIN_LEADER_GAMES = 3
 
 
 def build_leaders(players):
-    def board(key, fn, min_games=MIN_LEADER_GAMES, hi=True):
-        pool = [p for p in players if p["games"] >= min_games and fn(p) is not None]
-        pool.sort(key=lambda p: fn(p), reverse=hi)
+    # Full ranked lists (the Leaders page shows the top handful; a click opens the
+    # whole board). Rate boards keep the games floor; totals include everyone with
+    # the stat, since a cumulative count is self-weighting.
+    def board(fn, min_games=MIN_LEADER_GAMES):
+        pool = [p for p in players if p.get("games", 0) >= min_games and fn(p) is not None]
+        pool.sort(key=lambda p: fn(p), reverse=True)
         return [{"slug": p["slug"], "name": p["name"], "full_name": p["full_name"],
-                 "games": p["games"], "small_sample": p["small_sample"],
-                 "value": fn(p)} for p in pool[:6]]
+                 "games": p["games"], "small_sample": p.get("small_sample", False),
+                 "value": fn(p)} for p in pool]
+    tot = lambda key: board(lambda p: (p.get("totals") or {}).get(key), min_games=1)
     return {
-        "ppg": board("ppg", lambda p: p["averages"]["pts"]),
-        "rpg": board("rpg", lambda p: p["averages"]["reb"]),
-        "apg": board("apg", lambda p: p["averages"]["ast"]),
-        "spg": board("spg", lambda p: p["averages"]["stl"]),
-        "bpg": board("bpg", lambda p: p["averages"]["blk"]),
-        "fp": board("fp", lambda p: p["fp_avg"]),
-        "gmsc": board("gmsc", lambda p: p["gmsc_avg"]),
-        "plus_minus": board("plus_minus", lambda p: p["plus_minus_avg"]),
+        # per game / rate
+        "ppg": board(lambda p: p["averages"]["pts"]),
+        "rpg": board(lambda p: p["averages"]["reb"]),
+        "apg": board(lambda p: p["averages"]["ast"]),
+        "spg": board(lambda p: p["averages"]["stl"]),
+        "bpg": board(lambda p: p["averages"]["blk"]),
+        "efg": board(lambda p: p.get("efg")),
+        "ts": board(lambda p: p.get("ts")),
+        "fp": board(lambda p: p["fp_avg"]),
+        "gmsc": board(lambda p: p["gmsc_avg"]),
+        "plus_minus": board(lambda p: p["plus_minus_avg"]),
+        # totals
+        "pts": tot("pts"),
+        "reb": tot("reb"),
+        "ast": tot("ast"),
+        "stl": tot("stl"),
+        "blk": tot("blk"),
+        "tpm": tot("tpm"),
+        "games": board(lambda p: p.get("games"), min_games=1),
+        "mp": board(lambda p: p.get("mp_total"), min_games=1),
     }
 
 
@@ -1409,7 +1425,9 @@ def season_leader_entries(players, season_key):
         out.append({"slug": p["slug"], "name": p["name"], "full_name": p["full_name"],
                     "games": blk["games"], "small_sample": blk["games"] < 2,
                     "averages": blk["averages"], "fp_avg": blk["fp_avg"],
-                    "gmsc_avg": blk["gmsc_avg"], "plus_minus_avg": blk["plus_minus_avg"]})
+                    "gmsc_avg": blk["gmsc_avg"], "plus_minus_avg": blk["plus_minus_avg"],
+                    "efg": blk.get("efg"), "ts": blk.get("ts"),
+                    "totals": blk["totals"], "mp_total": blk.get("mp_total")})
     return out
 
 
@@ -1964,8 +1982,9 @@ def compute_frivolities(games, players):
         for e in (g.get("pbp") or []):
             if e.get("assist") and e.get("team") == "us":
                 hook[(e["assist"], e["who"])] += 1
+    hook_items = [it(str(c), players=[_fp(a), _fp(s)], join=" → ") for (a, s), c in hook.most_common()]
     card("Chemistry", "hookups", "Favourite link-ups", "most assists from one player to another",
-         [it(str(c), players=[_fp(a), _fp(s)], join=" → ") for (a, s), c in hook.most_common(8)])
+         hook_items[:8], full=hook_items)
 
     pair = defaultdict(lambda: [0.0, 0])      # (a,b) -> [minutes, plus_minus]
     five = defaultdict(lambda: [0.0, 0])
@@ -1980,12 +1999,14 @@ def compute_frivolities(games, players):
                     k = (ps[i], ps[j])
                     pair[k][0] += l["min"]; pair[k][1] += l["plus_minus"]
     duos = sorted([(k, v) for k, v in pair.items() if v[0] >= 25], key=lambda x: -x[1][1])
+    duo_items = [it(f"{v[1]:+d}", players=[_fp(k[0]), _fp(k[1])], sub=f"{v[0]:.0f} min") for k, v in duos]
     card("Chemistry", "best-duos", "Best duos", "on-court +/- of a pair together (25+ min)",
-         [it(f"{v[1]:+d}", players=[_fp(k[0]), _fp(k[1])], sub=f"{v[0]:.0f} min") for k, v in duos[:5]])
+         duo_items[:5], full=duo_items)
 
     fives = sorted([(k, v) for k, v in five.items() if v[0] >= 8 and len(k) == 5], key=lambda x: -x[1][1])
+    five_items = [it(f"{v[1]:+d}", players=[_fp(p) for p in k], join=" · ", sub=f"{v[0]:.0f} min") for k, v in fives]
     card("Chemistry", "best-fives", "Best five-man units", "aggregated lineup +/- (8+ min, small samples)",
-         [it(f"{v[1]:+d}", players=[_fp(p) for p in k], join=" · ", sub=f"{v[0]:.0f} min") for k, v in fives[:4]])
+         five_items[:4], full=five_items)
     seas_items = []
     for sk in sorted(five_season):
         fs = sorted([(k, v) for k, v in five_season[sk].items() if v[0] >= 6 and len(k) == 5], key=lambda x: -x[1][1])
@@ -1996,8 +2017,9 @@ def compute_frivolities(games, players):
     card("Chemistry", "fives-by-season", "Top lineup per season", "", seas_items)
 
     insep = sorted([(k, v) for k, v in pair.items()], key=lambda x: -x[1][0])
+    insep_items = [it(f"{v[0]:.0f} min", players=[_fp(k[0]), _fp(k[1])]) for k, v in insep]
     card("Chemistry", "inseparable", "Inseparable", "the pairs who share the floor most",
-         [it(f"{v[0]:.0f} min", players=[_fp(k[0]), _fp(k[1])]) for k, v in insep[:3]])
+         insep_items[:3], full=insep_items)
 
     # ---- Individual oddities ------------------------------------------------
     log_of = {p["name"]: p["log"] for p in players}

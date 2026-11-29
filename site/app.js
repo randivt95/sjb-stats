@@ -1105,30 +1105,83 @@ function viewPlayer(slug) {
   ${footer()}`;
 }
 
+let leadersMode = "pg";   // "pg" (per game / rate) or "tot" (totals)
+const LEADER_BOARDS = {
+  pg: [
+    { k: "ppg", t: "Points per game", u: "PPG", d: 1 },
+    { k: "rpg", t: "Rebounds per game", u: "RPG", d: 1 },
+    { k: "apg", t: "Assists per game", u: "APG", d: 1 },
+    { k: "spg", t: "Steals per game", u: "SPG", d: 1 },
+    { k: "bpg", t: "Blocks per game", u: "BPG", d: 1 },
+    { k: "efg", t: "Effective FG%", u: "eFG%", d: 1, pct: true },
+    { k: "ts", t: "True shooting %", u: "TS%", d: 1, pct: true },
+    { k: "fp", t: "Fantasy per game", u: "FP", d: 1 },
+    { k: "gmsc", t: "Game Score per game", u: "GmSc", d: 1 },
+    { k: "plus_minus", t: "Plus/minus per game", u: "+/-", d: 1, sign: true },
+  ],
+  tot: [
+    { k: "pts", t: "Points", u: "PTS", d: 0 },
+    { k: "reb", t: "Rebounds", u: "TRB", d: 0 },
+    { k: "ast", t: "Assists", u: "AST", d: 0 },
+    { k: "stl", t: "Steals", u: "STL", d: 0 },
+    { k: "blk", t: "Blocks", u: "BLK", d: 0 },
+    { k: "tpm", t: "Threes", u: "3PM", d: 0 },
+    { k: "games", t: "Games played", u: "G", d: 0 },
+    { k: "mp", t: "Minutes", u: "MP", d: 0 },
+  ],
+};
+const BOARD_BY_KEY = {};
+for (const m of [...LEADER_BOARDS.pg, ...LEADER_BOARDS.tot]) BOARD_BY_KEY[m.k] = m;
+function leaderValFmt(m, v) {
+  if (v == null) return "—";
+  let s = n(v, m.d);
+  if (m.sign && v > 0) s = "+" + s;
+  if (m.pct) s += "%";
+  return s;
+}
 function viewLeaders() {
-  const boards = [
-    ["Points per game", "ppg", 1, "PPG"],
-    ["Rebounds per game", "rpg", 1, "RPG"],
-    ["Assists per game", "apg", 1, "APG"],
-    ["Steals per game", "spg", 1, "SPG"],
-    ["Blocks per game", "bpg", 1, "BPG"],
-    ["Fantasy per game", "fp", 1, "FP"],
-    ["Game Score per game", "gmsc", 1, "GmSc"],
-    ["Plus/minus per game", "plus_minus", 1, "+/-"],
-  ];
   const L = leadersScope();
-  const cards = boards.map(([title, key, d, unit]) => {
-    const rows = (L[key] || []).map((x, i) => `<div class="leader-row ${i === 0 ? "top" : ""}">
+  const cards = LEADER_BOARDS[leadersMode].map(m => {
+    const list = L[m.k] || [];
+    const rows = list.slice(0, 6).map((x, i) => `<div class="leader-row ${i === 0 ? "top" : ""}">
       <span class="leader-rank">${i + 1}</span>
       <span class="nm">${playerLink(find(x.slug))}${x.small_sample ? ' <span class="tag small">1g</span>' : ""}</span>
-      <span class="val">${x.value > 0 && key === "plus_minus" ? "+" : ""}${n(x.value, d)}</span>
+      <span class="val">${leaderValFmt(m, x.value)}</span>
     </div>`).join("") || `<div class="muted" style="font-size:12px">—</div>`;
-    return `<div class="card leader-card"><h3>${title} <span class="muted" style="font-weight:400">(${unit})</span></h3>${rows}</div>`;
+    const href = `#/leader/${encodeURIComponent(selSeason)}/${leadersMode}/${m.k}`;
+    const title = list.length ? `<a class="leader-title-link" href="${href}">${m.t}</a>` : m.t;
+    const seeAll = list.length > 6 ? `<a class="friv-all" href="${href}">See all ${list.length} →</a>` : "";
+    return `<div class="card leader-card"><h3>${title} <span class="muted" style="font-weight:400">(${m.u})</span></h3>${rows}${seeAll}</div>`;
   }).join("");
+  const toggle = `<div class="leader-mode" role="tablist">
+    <button class="lm-btn ${leadersMode === "pg" ? "on" : ""}" data-mode="pg">Per game</button>
+    <button class="lm-btn ${leadersMode === "tot" ? "on" : ""}" data-mode="tot">Totals</button>
+  </div>`;
   return `
   <div class="page-head"><div class="head-row"><h1>Leaders</h1>${seasonSelect()}</div><div class="sub">${esc(seasonName(selSeason))}</div></div>
+  ${toggle}
   <div class="leader-grid">${cards}</div>
   ${footer()}`;
+}
+
+function viewLeaderFull(scope, mode, key) {
+  const m = BOARD_BY_KEY[key];
+  const scopeData = (DATA.leaders_by_season && DATA.leaders_by_season[scope]) || DATA.leaders || {};
+  const list = m ? (scopeData[key] || []) : null;
+  if (!m || !list)
+    return `<div class="page-head"><a class="back-link" href="#/leaders">← Leaders</a><h1>Leaders</h1></div>
+      <div class="card"><p class="muted">That leaderboard isn't available.</p></div>${footer()}`;
+  const rows = list.map((x, i) => `<tr>
+    <td class="num friv-rank">${i + 1}</td>
+    <td>${playerLink(find(x.slug))}${x.small_sample ? ' <span class="tag small">1g</span>' : ""}</td>
+    <td class="num friv-val-cell">${leaderValFmt(m, x.value)}</td>
+  </tr>`).join("");
+  return `<div class="page-head"><a class="back-link" href="#/leaders">← Leaders</a>
+      <h1>${esc(m.t)}</h1><p class="muted">${esc(seasonName(scope))} · ${mode === "tot" ? "Totals" : "Per game"} · ${esc(m.u)}</p></div>
+    <div class="card"><table class="stat friv-full">
+      <thead><tr><th class="num">#</th><th>Player</th><th class="num">${esc(m.u)}</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>${footer()}`;
 }
 
 function viewTeam() {
@@ -1687,6 +1740,7 @@ function route() {
     case "players": html = viewPlayers(); break;
     case "player": html = viewPlayer(decodeURIComponent(arg || "")); break;
     case "leaders": html = viewLeaders(); break;
+    case "leader": html = viewLeaderFull(decodeURIComponent(parts[1] || "all"), parts[2] || "pg", parts[3] || "ppg"); break;
     case "team": html = viewTeam(); break;
     case "records": html = viewRecords(); break;
     case "ladder": html = viewLadder(); break;
@@ -1712,6 +1766,11 @@ function route() {
   // season switcher (Home / Team / Leaders) — re-render the current view on change
   view.querySelectorAll(".season-select").forEach(sel => sel.addEventListener("change", e => {
     selSeason = e.target.value;
+    route();
+  }));
+  // leaders per-game / totals toggle
+  view.querySelectorAll(".lm-btn").forEach(b => b.addEventListener("click", e => {
+    leadersMode = e.currentTarget.getAttribute("data-mode");
     route();
   }));
   // play-by-play "scoring plays only" filter (game page) — toggle a class, no re-route
