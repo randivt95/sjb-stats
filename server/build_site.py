@@ -52,14 +52,22 @@ MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
 
 # Opponent names look nicer title-cased, but a couple are special (an acronym,
 # and a lowercase "old xaverians" that should read "Old Xaverians").
+# Opponent names that are acronyms: keep them all-caps rather than Title-case
+# them (e.g. "ISO Gang" would otherwise normalise to "Iso Gang"). Matched
+# case-insensitively per word.
+OPP_ACRONYMS = {"RMIT", "ISO"}
+
+
 def pretty_opponent(raw):
     raw = raw.strip()
     # preserve a word that mixes digits and letters (e.g. "3M") rather than let
     # str.capitalize() lowercase it to "3m"; all-alpha words still normalise, so
-    # "HOOPS"/"hoops" both become "Hoops" and group as one opponent.
-    cap = lambda w: w if any(c.isdigit() for c in w) else w.capitalize()
-    if raw.lower().startswith("rmit"):
-        return "RMIT " + " ".join(cap(w) for w in raw.split()[1:])
+    # "HOOPS"/"hoops" both become "Hoops" and group as one opponent. Known
+    # acronyms (OPP_ACRONYMS) are kept all-caps.
+    def cap(w):
+        if w.upper() in OPP_ACRONYMS:
+            return w.upper()
+        return w if any(c.isdigit() for c in w) else w.capitalize()
     return " ".join(cap(w) for w in raw.split())
 
 
