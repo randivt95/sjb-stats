@@ -1505,10 +1505,12 @@ function awCands(cands, cols) {
 }
 
 const SHARE_COL = { h: "Share", fmt: r => (r.share == null ? "—" : r.share + "%"), title: "This candidate's score as a share of the whole race" };
-function awCard(title, sub, award, live, headline, cols, note) {
+function awCard(title, sub, award, live, headline, cols, note, breakdownHref) {
   if (!award || !award.winner) return "";
   const w = award.winner;
   const share = w.share != null ? ` <span class="aw-share">${w.share}% share</span>` : "";
+  const breakdown = breakdownHref
+    ? `<div class="award-breakdown"><a class="friv-all" href="${breakdownHref}">View full breakdown →</a></div>` : "";
   return `<div class="card award">
     <div class="award-head"><h2>${title}</h2><span class="award-sub">${sub}</span></div>
     <div class="award-winner">
@@ -1518,6 +1520,7 @@ function awCard(title, sub, award, live, headline, cols, note) {
     </div>
     ${awCands(award.candidates, cols)}
     ${note ? `<p class="muted award-note">${note}</p>` : ""}
+    ${breakdown}
   </div>`;
 }
 
@@ -1568,7 +1571,8 @@ function viewAwards() {
      SHARE_COL,
      { h: "TS%", fmt: clutchTsCell, title: "Clutch true shooting: points ÷ (2 × (FGA + 0.44 × FTA)) on shots in the clutch window, folding in free throws. † marks under 4 clutch FG attempts — too small to trust, so it's shown for context only" },
      { h: "PPG", key: "pts", title: "Points per game" }, { h: "GmSc", key: "gmsc_avg" }],
-    `Ranked on clutch points; ties break on clutch TS% once a player has ${CLUTCH_TS_MIN_FGA}+ clutch FG attempts, otherwise on PPG. <span class="lo-flag">†</span> = TS% on a sub-${CLUTCH_TS_MIN_FGA}-attempt sample, shown for context, not used to rank.`);
+    `Ranked on clutch points; ties break on clutch TS% once a player has ${CLUTCH_TS_MIN_FGA}+ clutch FG attempts, otherwise on PPG. <span class="lo-flag">†</span> = TS% on a sub-${CLUTCH_TS_MIN_FGA}-attempt sample, shown for context, not used to rank.`,
+    `#/award/clutch/${encodeURIComponent(awardSeason)}`);
 
   const ironman = awCard("Durability", "most minutes played", aw.ironman, live,
     w => w.min_total + " min", [{ h: "Min", key: "min_total" }, SHARE_COL, { h: "Games", key: "g" }, { h: "MPG", key: "mpg" }]);
@@ -1654,6 +1658,57 @@ function viewAwards() {
     ${honoursTable}
     ${careerCards}
     ${footer()}`;
+}
+
+// Full "Most Clutch" breakdown: every candidate (not just the top 5), ranked,
+// with the clutch window's underlying stats. Reached via "View full breakdown"
+// on the Most Clutch award card; scoped to the awards season in the link.
+function viewClutchBreakdown(scope) {
+  const A = DATA.awards;
+  const S = A && A.seasons && A.seasons[scope];
+  const award = S && S.awards && S.awards.clutch;
+  const full = award && (award.full || award.candidates);
+  if (!A || !S || !award || !full || !full.length)
+    return `<div class="page-head"><a class="back-link" href="#/awards">← Awards</a><h1>Most Clutch</h1></div>
+      <div class="card"><p class="muted">That breakdown isn't available.</p></div>${footer()}`;
+  const live = !S.is_final, w = award.winner;
+  const rows = full.map((r, i) => `<tr class="${i === 0 ? "total" : ""}">
+    <td class="num friv-rank">${i + 1}</td>
+    <td>${playerLink(find(r.slug))}</td>
+    <td class="num">${r.g}</td>
+    <td class="num friv-val-cell">${r.clutch}</td>
+    <td class="num">${r.share == null ? "—" : r.share + "%"}</td>
+    <td class="num">${clutchTsCell(r)}</td>
+    <td class="num">${r.clutch_fga || 0}</td>
+    <td class="num">${r.clutch_fta || 0}</td>
+    <td class="num">${r.pts}</td>
+    <td class="num">${r.gmsc_avg}</td>
+  </tr>`).join("");
+  return `<div class="page-head"><a class="back-link" href="#/awards">← Awards</a>
+      <h1>Most Clutch — full breakdown</h1>
+      <p class="muted">${esc(S.label)} · ${live ? "race as it stands" : "final"} · regular season · ${full.length} candidate${full.length === 1 ? "" : "s"}</p></div>
+    <div class="card">
+      <div class="award-winner" style="margin-bottom:14px">
+        <span class="aw-tag${live ? " live" : ""}">${live ? "Leading" : "Winner"}</span>
+        <span class="aw-name">${playerLink(find(w.slug))}</span>
+        <span class="aw-val">${w.clutch} clutch pts${w.clutch_ts != null ? ` · ${w.clutch_ts}% TS` : ""}${w.share != null ? ` <span class="aw-share">${w.share}% share</span>` : ""}</span>
+      </div>
+      <div class="table-scroll"><table class="stat friv-full">
+        <thead><tr>
+          <th class="num">#</th><th>Player</th>
+          <th class="num" title="Regular-season games played (tracked)">G</th>
+          <th class="num" title="Points scored in the clutch window — the ranking metric">Clutch</th>
+          <th class="num" title="This candidate's clutch points as a share of the whole field's total">Share</th>
+          <th class="num" title="Clutch true shooting: points ÷ (2 × (FGA + 0.44 × FTA)) on shots in the clutch window. † marks a sub-4-attempt sample, shown for context only">TS%</th>
+          <th class="num" title="Field-goal attempts in the clutch window">FGA</th>
+          <th class="num" title="Free-throw attempts in the clutch window">FTA</th>
+          <th class="num" title="Points per game (whole game)">PPG</th>
+          <th class="num" title="Game Score per game">GmSc</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="muted award-note">The clutch window is the last 5:00 of the final half with the score margin ≤ 5. Ranked on clutch points; ties break on clutch TS% once a player has ${CLUTCH_TS_MIN_FGA}+ clutch FG attempts, otherwise on PPG. <span class="lo-flag">†</span> = TS% on a sub-${CLUTCH_TS_MIN_FGA}-attempt sample, shown for context, not used to rank.</p>
+    </div>${footer()}`;
 }
 
 /* ---- frivolities -------------------------------------------------------- */
@@ -1745,6 +1800,7 @@ function route() {
     case "records": html = viewRecords(); break;
     case "ladder": html = viewLadder(); break;
     case "awards": html = viewAwards(); break;
+    case "award": html = parts[1] === "clutch" ? viewClutchBreakdown(decodeURIComponent(parts[2] || "")) : viewAwards(); break;
     case "frivolities": html = viewFrivolities(); break;
     case "frivolity": html = viewFrivolityFull(decodeURIComponent(arg || "")); break;
     case "glossary": html = viewGlossary(); break;

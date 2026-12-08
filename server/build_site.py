@@ -1795,10 +1795,15 @@ def compute_awards(games, seasons_meta):
                 out.append(d)
             return out
 
-        def award(name, short, cand, key, final=is_final, s=sk):
+        def award(name, short, cand, key, final=is_final, s=sk, full=False):
             if cand:
                 cand = with_share(cand, key)
-                awards[name] = {"winner": cand[0], "candidates": cand[:5]}
+                entry = {"winner": cand[0], "candidates": cand[:5]}
+                if full:
+                    # the complete, ranked, share-attached field — for a "view
+                    # breakdown" drill-down page (see the Clutch award)
+                    entry["full"] = cand
+                awards[name] = entry
                 if final:
                     add_honor(s, cand[0], short)
 
@@ -1814,7 +1819,7 @@ def compute_awards(games, seasons_meta):
             guarded = ts if (ts is not None and r.get("clutch_fga", 0) >= CLUTCH_TS_MIN_FGA) else -1.0
             return (-(r.get("clutch") or 0), -guarded, -(r.get("pts") or 0))
         clutch_cand = sorted((r for r in rows if (r.get("clutch") or 0) > 0), key=_clutch_key)
-        award("clutch", "Clutch", clutch_cand, "clutch")
+        award("clutch", "Clutch", clutch_cand, "clutch", full=True)
 
         if idx > 0:                                   # Most Improved needs a prior season
             # MIP = the biggest all-round jump in Game Score per game. Game Score already

@@ -271,6 +271,8 @@ tr.low-sample .lo-diff { opacity: .62; }
 tr.low-sample td { background: rgba(0, 0, 0, .018); }
 span.low-sample { opacity: .6; }
 .award-note { font-size: 11px; margin-top: 8px; }
+.award-breakdown { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); }
+.award-breakdown .friv-all { margin-top: 0; }
 
 /* career-high box-score cell: bold value + a small gold star */
 td.career-high { font-weight: 700; }
