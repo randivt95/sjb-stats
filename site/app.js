@@ -1675,15 +1675,29 @@ function viewClutchBreakdown(scope) {
   const rows = full.map((r, i) => `<tr class="${i === 0 ? "total" : ""}">
     <td class="num friv-rank">${i + 1}</td>
     <td>${playerLink(find(r.slug))}</td>
-    <td class="num">${r.g}</td>
     <td class="num friv-val-cell">${r.clutch}</td>
     <td class="num">${r.share == null ? "—" : r.share + "%"}</td>
     <td class="num">${clutchTsCell(r)}</td>
-    <td class="num">${r.clutch_fga || 0}</td>
-    <td class="num">${r.clutch_fta || 0}</td>
+    <td class="num">${(r.clutch_fgm || 0)}-${(r.clutch_fga || 0)}</td>
+    <td class="num">${(r.clutch_ftm || 0)}-${(r.clutch_fta || 0)}</td>
     <td class="num">${r.pts}</td>
     <td class="num">${r.gmsc_avg}</td>
+    <td class="num">${r.g}</td>
   </tr>`).join("");
+
+  // per-player list of the actual buckets made in the clutch window
+  const bucketRows = full.filter(r => r.clutch_makes && r.clutch_makes.length).map(r => {
+    const chips = r.clutch_makes.map(mk => {
+      const k = (mk.kind || "").toLowerCase();
+      return `<span class="cbucket" title="${esc(mk.opp)} · ${esc(mk.date)} · ${mk.pts} pt${mk.pts === 1 ? "" : "s"}">
+        <span class="cb-kind cb-${k}">${esc(mk.kind || "–")}</span>${gameLink({ id: mk.game }, mk.opp)}<span class="cb-t">${esc(mk.t || "")}</span></span>`;
+    }).join("");
+    return `<div class="cm-row"><div class="cm-name">${playerLink(find(r.slug))} <span class="muted">· ${r.clutch} clutch pts</span></div><div class="cm-list">${chips}</div></div>`;
+  }).join("");
+  const bucketsSection = bucketRows ? `<div class="card clutch-makes">
+      <div class="award-head"><h2>Clutch buckets made</h2><span class="award-sub">every made basket in the window — game &amp; time left</span></div>
+      ${bucketRows}</div>` : "";
+
   return `<div class="page-head"><a class="back-link" href="#/awards">← Awards</a>
       <h1>Most Clutch — full breakdown</h1>
       <p class="muted">${esc(S.label)} · ${live ? "race as it stands" : "final"} · regular season · ${full.length} candidate${full.length === 1 ? "" : "s"}</p></div>
@@ -1696,19 +1710,20 @@ function viewClutchBreakdown(scope) {
       <div class="table-scroll"><table class="stat friv-full">
         <thead><tr>
           <th class="num">#</th><th>Player</th>
-          <th class="num" title="Regular-season games played (tracked)">G</th>
           <th class="num" title="Points scored in the clutch window — the ranking metric">Clutch</th>
           <th class="num" title="This candidate's clutch points as a share of the whole field's total">Share</th>
           <th class="num" title="Clutch true shooting: points ÷ (2 × (FGA + 0.44 × FTA)) on shots in the clutch window. † marks a sub-4-attempt sample, shown for context only">TS%</th>
-          <th class="num" title="Field-goal attempts in the clutch window">FGA</th>
-          <th class="num" title="Free-throw attempts in the clutch window">FTA</th>
+          <th class="num" title="Field goals made–attempted in the clutch window">FG</th>
+          <th class="num" title="Free throws made–attempted in the clutch window">FT</th>
           <th class="num" title="Points per game (whole game)">PPG</th>
           <th class="num" title="Game Score per game">GmSc</th>
+          <th class="num" title="Regular-season games played (tracked)">G</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <p class="muted award-note">The clutch window is the last 5:00 of the final half with the score margin ≤ 5. Ranked on clutch points; ties break on clutch TS% once a player has ${CLUTCH_TS_MIN_FGA}+ clutch FG attempts, otherwise on PPG. <span class="lo-flag">†</span> = TS% on a sub-${CLUTCH_TS_MIN_FGA}-attempt sample, shown for context, not used to rank.</p>
-    </div>${footer()}`;
+      <p class="muted award-note">The clutch window is the last 5:00 of the final half with the score margin ≤ 5. Ranked on clutch points; ties break on clutch TS% once a player has ${CLUTCH_TS_MIN_FGA}+ clutch FG attempts, otherwise on PPG. FG / FT are made–attempted in the window. <span class="lo-flag">†</span> = TS% on a sub-${CLUTCH_TS_MIN_FGA}-attempt sample, shown for context, not used to rank.</p>
+    </div>
+    ${bucketsSection}${footer()}`;
 }
 
 /* ---- frivolities -------------------------------------------------------- */

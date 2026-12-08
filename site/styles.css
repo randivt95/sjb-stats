@@ -273,6 +273,20 @@ span.low-sample { opacity: .6; }
 .award-note { font-size: 11px; margin-top: 8px; }
 .award-breakdown { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); }
 .award-breakdown .friv-all { margin-top: 0; }
+/* clutch-breakdown: per-player list of the buckets made in the clutch window */
+.clutch-makes .cm-row { padding: 9px 0; border-top: 1px solid var(--border); }
+.clutch-makes .cm-row:first-of-type { border-top: 0; }
+.cm-name { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.cm-name .muted { font-weight: 400; }
+.cm-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.cbucket { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-md);
+  border-radius: 999px; padding: 2px 10px 2px 3px; font-size: 12px; line-height: 1.6; }
+.cb-kind { font-weight: 700; font-size: 10px; letter-spacing: .02em; padding: 2px 6px;
+  border-radius: 999px; color: #fff; }
+.cb-kind.cb-3pt { background: var(--navy, #00529b); }
+.cb-kind.cb-2pt { background: #2e7d32; }
+.cb-kind.cb-ft  { background: #777; }
+.cb-t { color: var(--faint); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* career-high box-score cell: bold value + a small gold star */
 td.career-high { font-weight: 700; }

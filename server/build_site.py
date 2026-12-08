@@ -1639,6 +1639,7 @@ def _ts_pct(pts, fga, fta):
 
 CLUTCH_FGA_KINDS = {"TwoPointFG", "ThreePointFG", "TwoPointFGMiss", "ThreePointFGMiss"}
 CLUTCH_FTA_KINDS = {"OnePointFG", "OnePointFGMiss"}
+CLUTCH_MAKE_LABELS = {"ThreePointFG": "3PT", "TwoPointFG": "2PT", "OnePointFG": "FT"}
 
 
 def _clutch_stats(g):
@@ -1669,19 +1670,28 @@ def _clutch_stats(g):
         before = (e["us"] - e.get("pts", 0)) - e["them"]
         if min(abs(after), abs(before)) > CLUTCH_MARGIN:
             continue
-        d = out.setdefault(e["who"], {"pts": 0, "fga": 0, "fta": 0})
-        d["pts"] += e.get("pts", 0)
+        d = out.setdefault(e["who"], {"pts": 0, "fga": 0, "fta": 0, "fgm": 0, "ftm": 0, "makes": []})
+        pts = e.get("pts", 0)
+        d["pts"] += pts
         if is_fga:
             d["fga"] += 1
+            if pts > 0:
+                d["fgm"] += 1
         else:
             d["fta"] += 1
+            if pts > 0:
+                d["ftm"] += 1
+        if pts > 0:
+            d["makes"].append({"t": e.get("t"), "pts": pts,
+                               "kind": CLUTCH_MAKE_LABELS.get(kind, "")})
     return out
 
 
 def _aw_blank(name):
     return {"name": name, "slug": slugify(name), "g": 0, "min": 0.0, "gmsc": 0.0,
             "pts": 0, "reb": 0, "ast": 0, "stl": 0, "blk": 0, "fga": 0, "fta": 0,
-            "pm": 0, "clutch": 0, "clutch_fga": 0, "clutch_fta": 0, "pra_log": []}
+            "pm": 0, "clutch": 0, "clutch_fga": 0, "clutch_fta": 0,
+            "clutch_fgm": 0, "clutch_ftm": 0, "clutch_makes": [], "pra_log": []}
 
 
 def _aw_aggregate(games):
@@ -1717,6 +1727,12 @@ def _aw_aggregate(games):
             d["clutch"] += cs["pts"]
             d["clutch_fga"] += cs["fga"]
             d["clutch_fta"] += cs["fta"]
+            d["clutch_fgm"] += cs["fgm"]
+            d["clutch_ftm"] += cs["ftm"]
+            for mk in cs["makes"]:
+                d["clutch_makes"].append({"game": g["id"], "opp": g["opponent"],
+                                          "date": g["date_disp"], "t": mk["t"],
+                                          "pts": mk["pts"], "kind": mk["kind"]})
     return seasons
 
 
@@ -1744,6 +1760,8 @@ def _aw_rows(blk):
             "clutch": d["clutch"],
             "clutch_fga": d["clutch_fga"],
             "clutch_fta": d["clutch_fta"],
+            "clutch_fgm": d["clutch_fgm"],
+            "clutch_ftm": d["clutch_ftm"],
             "clutch_ts": _ts_pct(d["clutch"], d["clutch_fga"], d["clutch_fta"]),
             "min_total": round(d["min"]),
         })
@@ -1819,6 +1837,11 @@ def compute_awards(games, seasons_meta):
             guarded = ts if (ts is not None and r.get("clutch_fga", 0) >= CLUTCH_TS_MIN_FGA) else -1.0
             return (-(r.get("clutch") or 0), -guarded, -(r.get("pts") or 0))
         clutch_cand = sorted((r for r in rows if (r.get("clutch") or 0) > 0), key=_clutch_key)
+        # attach each candidate's individual clutch buckets (game + time + type)
+        # for the breakdown page — as copies, so no other award carries them.
+        cplayers = agg[sk]["players"]
+        clutch_cand = [dict(r, clutch_makes=cplayers[r["name"]]["clutch_makes"])
+                       for r in clutch_cand]
         award("clutch", "Clutch", clutch_cand, "clutch", full=True)
 
         if idx > 0:                                   # Most Improved needs a prior season
