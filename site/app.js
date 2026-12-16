@@ -504,6 +504,56 @@ function viewSchedule() {
   ${footer()}`;
 }
 
+/* ---- game box score: per-column show/hide (for clean screenshots) --------
+   Columns keep their natural left-to-right order; you choose which show. The
+   natural order already puts Player(1) · MIN(2) · … · +/-(15), so hiding the
+   middle columns yields "Player | MIN | +/-" with no reordering. State is kept
+   across games in a session, applied after each render by applyBoxCols(). */
+const BOX_COL_HIDDEN = new Set();   // 1-based column indexes currently hidden
+// toggleable columns (col 1 = Player is fixed/always shown)
+const BOX_COLS = [
+  [2, "MIN"], [3, "PTS"], [4, "FG"], [5, "3P"], [6, "FT"], [7, "OR"], [8, "DR"],
+  [9, "REB"], [10, "AST"], [11, "STL"], [12, "BLK"], [13, "TO"], [14, "PF"],
+  [15, "+/-"], [16, "GmSc"], [17, "FP"],
+];
+const BOX_PRESETS = {
+  all: [],                        // show everything
+  mpm: [1, 2, 15],                // Player · MIN · +/- (group-chat screenshot)
+  scoring: [1, 2, 3, 4, 5, 6],    // Player · MIN · PTS · FG · 3P · FT
+};
+function boxPreset(name) {
+  const keep = BOX_PRESETS[name] || [];
+  BOX_COL_HIDDEN.clear();
+  if (keep.length) for (let i = 1; i <= 17; i++) if (!keep.includes(i)) BOX_COL_HIDDEN.add(i);
+  applyBoxCols();
+}
+function boxToggleCol(idx) {
+  if (BOX_COL_HIDDEN.has(idx)) BOX_COL_HIDDEN.delete(idx); else BOX_COL_HIDDEN.add(idx);
+  applyBoxCols();
+}
+function applyBoxCols() {
+  document.querySelectorAll("table.stat.box").forEach(tbl => {
+    tbl.querySelectorAll("tr").forEach(tr => {
+      Array.from(tr.children).forEach((c, i) => { c.style.display = BOX_COL_HIDDEN.has(i + 1) ? "none" : ""; });
+    });
+  });
+  document.querySelectorAll(".box-cols .chip[data-col]").forEach(ch => {
+    ch.classList.toggle("on", !BOX_COL_HIDDEN.has(+ch.dataset.col));
+  });
+}
+function boxColsBar() {
+  const chips = BOX_COLS.map(([i, lbl]) =>
+    `<button type="button" class="chip" data-col="${i}">${esc(lbl)}</button>`).join("");
+  return `<div class="box-cols">
+    <span class="bc-lbl">Columns</span>
+    <button type="button" class="preset" data-preset="mpm">Minutes &amp; +/-</button>
+    <button type="button" class="preset" data-preset="scoring">Scoring</button>
+    <button type="button" class="preset" data-preset="all">All</button>
+    <span class="bc-sep"></span>
+    ${chips}
+  </div>`;
+}
+
 function boxTable(players, { team, opp, opponent }) {
   const head = `<thead><tr>
     ${th("Player", { sortable: true })}${th("MIN")}${th("PTS")}${th("FG")}${th("3P")}${th("FT")}
@@ -526,7 +576,7 @@ function boxTable(players, { team, opp, opponent }) {
   </tr>`;
   const anyHigh = players.some(p => p.career_high && p.career_high.length);
   const legend = anyHigh ? `<p class="muted ch-legend"><span class="career-high">★</span> career high — a new personal best in that stat</p>` : "";
-  return `<div class="table-scroll"><table class="stat">${head}<tbody>
+  return `${boxColsBar()}<div class="table-scroll"><table class="stat box">${head}<tbody>
     ${players.map(row).join("")}
     ${totalRow(team, "Shake Jelly Balls")}
   </tbody></table></div>${legend}`;
@@ -1849,6 +1899,12 @@ function route() {
     const feed = e.target.closest(".card").querySelector(".pbp-feed");
     if (feed) feed.classList.toggle("scoring-only", e.target.checked);
   }));
+  // game box score: column show/hide chips + presets (no re-route)
+  view.querySelectorAll(".box-cols .chip[data-col]").forEach(ch =>
+    ch.addEventListener("click", () => boxToggleCol(+ch.dataset.col)));
+  view.querySelectorAll(".box-cols .preset[data-preset]").forEach(b =>
+    b.addEventListener("click", () => boxPreset(b.dataset.preset)));
+  applyBoxCols();
   // nav active state
   document.querySelectorAll("#nav a").forEach(a => {
     const target = a.getAttribute("href").replace(/^#\/?/, "");

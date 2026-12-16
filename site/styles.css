@@ -451,3 +451,15 @@ table.friv-full td.friv-sub-cell { font-size: 11.5px; white-space: nowrap; }
   table.sched th:nth-child(n+6), table.sched td:nth-child(n+6) { display: none; }
   table.sched td:nth-child(3) { white-space: normal; min-width: 92px; }
 }
+
+/* ---- game box score: column show/hide bar ------------------------------- */
+.box-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; }
+.box-cols .bc-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--muted); font-weight: 700; margin-right: 2px; }
+.box-cols .bc-sep { width: 1px; align-self: stretch; background: var(--border); margin: 1px 3px; }
+.box-cols .chip, .box-cols .preset {
+  font: inherit; font-size: 11px; line-height: 1.6; padding: 1px 9px; cursor: pointer;
+  border: 1px solid var(--border-md); border-radius: 999px; background: var(--surface); color: var(--muted); }
+.box-cols .chip:hover, .box-cols .preset:hover { border-color: var(--link); color: var(--link); }
+.box-cols .chip.on { background: var(--link); border-color: var(--link); color: #fff; }
+.box-cols .preset { font-weight: 700; color: var(--link); border-style: dashed; }
