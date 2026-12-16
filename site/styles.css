@@ -463,3 +463,5 @@ table.friv-full td.friv-sub-cell { font-size: 11.5px; white-space: nowrap; }
 .box-cols .chip:hover, .box-cols .preset:hover { border-color: var(--link); color: var(--link); }
 .box-cols .chip.on { background: var(--link); border-color: var(--link); color: #fff; }
 .box-cols .preset { font-weight: 700; color: var(--link); border-style: dashed; }
+/* with columns hidden, shrink to content so widths stay tight & consistent */
+table.stat.box.box-fit { width: auto; }

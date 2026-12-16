@@ -536,6 +536,9 @@ function applyBoxCols() {
     tbl.querySelectorAll("tr").forEach(tr => {
       Array.from(tr.children).forEach((c, i) => { c.style.display = BOX_COL_HIDDEN.has(i + 1) ? "none" : ""; });
     });
+    // when columns are hidden, stop the table stretching to full width so the
+    // remaining columns keep their natural (tight) widths — tidy screenshots
+    tbl.classList.toggle("box-fit", BOX_COL_HIDDEN.size > 0);
   });
   document.querySelectorAll(".box-cols .chip[data-col]").forEach(ch => {
     ch.classList.toggle("on", !BOX_COL_HIDDEN.has(+ch.dataset.col));
