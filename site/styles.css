@@ -421,6 +421,11 @@ table.friv-full td.friv-sub-cell { font-size: 11.5px; white-space: nowrap; }
 .pbp-row.team-them.is-score { box-shadow: inset 3px 0 0 var(--loss); }
 .pbp-ast { color: var(--faint); font-size: 11.5px; }
 .pbp-pen { background: #efe6fb; box-shadow: inset 3px 0 0 #8a5cc8; }
+.pbp-sub { background: #f3f6fa; box-shadow: inset 3px 0 0 var(--border-md); }
+.pbp-sub .pbp-desc { color: var(--muted); font-style: italic; }
+.pbp-sub-tag { display: inline-block; font-family: var(--mono); font-style: normal; font-size: 9.5px;
+  font-weight: 700; letter-spacing: .5px; color: #fff; background: var(--border-md);
+  border-radius: 3px; padding: 0 4px; margin-right: 4px; vertical-align: 1px; }
 .pbp-feed.scoring-only .pbp-row:not(.is-score) { display: none; }
 
 .loading { text-align: center; color: var(--faint); padding: 50px 0; }

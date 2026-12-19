@@ -729,6 +729,14 @@ function keyMomentsCard(g) {
 }
 
 function pbpRow(e) {
+  if (e.kind === "sub") {
+    const inN = (e.sub_in || []).map(n => pbpWho(n, "us")).join(", ");
+    const outN = (e.sub_out || []).map(n => pbpWho(n, "us")).join(", ");
+    const desc = inN && outN ? `${inN} in for ${outN}` : inN ? `${inN} in` : `${outN} out`;
+    return `<div class="pbp-row pbp-sub"><span class="pbp-t">${esc(e.t)}</span>
+      <span class="pbp-desc"><span class="pbp-sub-tag">SUB</span> ${desc}</span>
+      <span class="pbp-sc"></span></div>`;
+  }
   if (e.kind === "penalty") {
     return `<div class="pbp-row pbp-pen"><span class="pbp-t">${esc(e.t)}</span>
       <span class="pbp-desc"><strong>${esc(e.who)}</strong> — ${esc(e.label)}</span>

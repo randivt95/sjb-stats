@@ -369,8 +369,24 @@ def build_pbp_feed(events, opponent):
     feed = []
     us = them = 0
     last_make = {"us": None, "them": None}
+    prev_lineup = None   # our on-court five; the pbp 'lineup' column always tracks SJB
     for e in events:
         stat = e["stat"]
+        # substitutions: detect when SJB's on-court five changes between events
+        # (the opponent's players aren't tracked, so this is our subs only).
+        cur_lineup = tuple(sorted(e["lineup"]))
+        if cur_lineup:
+            if prev_lineup is not None and cur_lineup != prev_lineup:
+                came_in = sorted(set(cur_lineup) - set(prev_lineup))
+                went_out = sorted(set(prev_lineup) - set(cur_lineup))
+                if came_in or went_out:
+                    feed.append({
+                        "half": e["half"], "clock": e["clock"], "t": clock_str(e["clock"]),
+                        "team": "us", "kind": "sub", "pts": 0, "score": False,
+                        "sub_in": came_in, "sub_out": went_out,
+                        "who": "", "label": "", "us": us, "them": them,
+                    })
+            prev_lineup = cur_lineup
         if stat == "Assist":
             side = "them" if e["is_opp"] else "us"
             idx = last_make[side]
