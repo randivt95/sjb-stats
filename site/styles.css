@@ -206,6 +206,16 @@ table.stat .muted { color: var(--faint); }
 .chart-tip { position: fixed; z-index: 50; pointer-events: none; background: #1a1a1a; color: #fff;
   font-size: 12px; font-family: var(--mono); padding: 4px 8px; border-radius: 3px; white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+/* stat-trend card: the heading is a stat picker */
+.trend-title { gap: 6px !important; }
+.trend-stat { font: inherit; color: var(--navy); background: var(--surface);
+  border: 1px solid var(--border-md); border-radius: 4px; padding: 1px 22px 1px 7px; cursor: pointer;
+  -webkit-appearance: none; appearance: none; line-height: 1.3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23002d5c' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 7px center; }
+.trend-stat:hover { border-color: var(--link); }
+.trend-stat:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 2px rgba(0,82,155,.2); }
+.trend-suffix { font-size: 13px; font-weight: 400; color: var(--muted); }
 
 /* ---- leaders ------------------------------------------------------------ */
 .leader-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(215px,1fr)); gap: 12px; }

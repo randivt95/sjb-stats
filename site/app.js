@@ -230,6 +230,42 @@ function lineChart(opts) {
   return `<svg class="flow-chart" viewBox="0 0 ${W} ${H}" role="img">${grid}${axis}${divs}${ylab}${body}${dots}${hits}</svg>`;
 }
 
+/* ---- player stat-trend chart (dropdown-switchable) --------------------- */
+// Each option maps a per-game log field to a label and a tooltip unit. `signed`
+// shows a leading + on positives (+/-); `dec` controls tooltip decimals.
+const TREND_STATS = [
+  { k: "pts",        label: "Points",          u: "pts",  dec: 0 },
+  { k: "reb",        label: "Rebounds",        u: "reb",  dec: 0 },
+  { k: "ast",        label: "Assists",         u: "ast",  dec: 0 },
+  { k: "stl",        label: "Steals",          u: "stl",  dec: 0 },
+  { k: "blk",        label: "Blocks",          u: "blk",  dec: 0 },
+  { k: "to",         label: "Turnovers",       u: "TO",   dec: 0 },
+  { k: "tpm",        label: "3-pointers made", u: "3PM",  dec: 0 },
+  { k: "foul",       label: "Fouls",           u: "PF",   dec: 0 },
+  { k: "min",        label: "Minutes",         u: "min",  dec: 0 },
+  { k: "plus_minus", label: "Plus/minus",      u: "+/-",  dec: 0, signed: true },
+  { k: "gmsc",       label: "Game Score",      u: "GmSc", dec: 1 },
+  { k: "fp",         label: "Fantasy points",  u: "FP",   dec: 1 },
+];
+let _trendLog = null;      // the current player's game log, for in-place re-render
+let _trendStat = "pts";    // sticky stat selection across the session
+
+function trendChartSvg(log, key) {
+  const meta = TREND_STATS.find(s => s.k === key) || TREND_STATS[0];
+  const fmt = v => {
+    const s = meta.dec ? (+v).toFixed(meta.dec) : String(Math.round(+v));
+    return meta.signed && +v > 0 ? "+" + s : s;
+  };
+  return lineChart({
+    labels: log.map(l => l.opponent),
+    series: [{ color: "var(--accent)", values: log.map(l => l[key] == null ? null : +l[key]) }],
+    tip: i => `${log[i].date_disp} vs ${log[i].opponent}: ${log[i][key] == null ? "—" : fmt(log[i][key])} ${meta.u}`,
+    dividers: log.map((l, i) => (i > 0 && l.season !== log[i - 1].season)
+      ? { i, label: l.season ? "S" + l.season.split("-").pop() : "" } : null).filter(Boolean),
+    w: 380, h: 96,   // no yMin: lets +/- and negative Game Score dip below zero
+  });
+}
+
 /* a single floating tooltip, reused across all charts */
 let _chartTip = null;
 function enableChartHover(root) {
@@ -1027,6 +1063,7 @@ function viewPlayer(slug) {
   const c = p.career, a = c.averages, tt = c.totals;
   const multi = (p.seasons || []).length > 1;
   const showTeam = !!p.multi_team;
+  _trendLog = p.log;   // expose this player's game log for the stat-trend dropdown
 
   const pgHead = `<thead><tr>
     ${th("Season", { sortable: false })}${th("G", { sortable: false })}${th("MP", { sortable: false })}
@@ -1138,15 +1175,13 @@ function viewPlayer(slug) {
 
   <div class="grid cols-2">
     ${highsCard(p.career_highs)}
-    <div class="card"><h2>Scoring trend</h2>
-      ${lineChart({
-        labels: p.log.map(l => l.opponent),
-        series: [{ color: "var(--accent)", values: p.log.map(l => l.pts) }],
-        tip: i => `${p.log[i].date_disp} vs ${p.log[i].opponent}: ${p.log[i].pts} pts`,
-        dividers: p.log.map((l, i) => (i > 0 && l.season !== p.log[i - 1].season)
-          ? { i, label: l.season ? "S" + l.season.split("-").pop() : "" } : null).filter(Boolean),
-        w: 380, h: 96, yMin: 0,
-      })}
+    <div class="card"><h2 class="trend-title">
+        <select class="trend-stat" aria-label="Choose which stat to chart">
+          ${TREND_STATS.map(s => `<option value="${s.k}"${s.k === _trendStat ? " selected" : ""}>${esc(s.label)}</option>`).join("")}
+        </select>
+        <span class="trend-suffix">trend</span>
+      </h2>
+      <div class="trend-chart">${trendChartSvg(p.log, _trendStat)}</div>
       <dl class="kv" style="margin-top:8px">
         <dt>Game Score / game</dt><dd>${n(c.gmsc_avg)}</dd>
         <dt>Fantasy / game</dt><dd>${n(c.fp_avg)}</dd>
@@ -1909,6 +1944,15 @@ function route() {
   view.querySelectorAll(".pbp-scoring-only").forEach(cb => cb.addEventListener("change", e => {
     const feed = e.target.closest(".card").querySelector(".pbp-feed");
     if (feed) feed.classList.toggle("scoring-only", e.target.checked);
+  }));
+  // player page: stat-trend dropdown — rebuild the chart in place (no re-route)
+  view.querySelectorAll(".trend-stat").forEach(sel => sel.addEventListener("change", e => {
+    _trendStat = e.target.value;
+    const box = e.target.closest(".card").querySelector(".trend-chart");
+    if (box && _trendLog) {
+      box.innerHTML = trendChartSvg(_trendLog, _trendStat);
+      enableChartHover(box);
+    }
   }));
   // game box score: column show/hide chips + presets (no re-route)
   view.querySelectorAll(".box-cols .chip[data-col]").forEach(ch =>
