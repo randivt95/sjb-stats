@@ -207,6 +207,15 @@ function lineChart(opts) {
   }
   const axis = `<line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${W - padR}" y2="${baseY.toFixed(1)}" stroke="var(--border-md)" stroke-width="1"/>`;
 
+  // a faint solid zero line when the data dips below zero (e.g. +/-, Game Score),
+  // so positives and negatives read against a clear baseline
+  let zeroLine = "";
+  if (min < -0.001 && max > 0.001) {
+    const zy = Y(0);
+    zeroLine = `<line x1="${padL}" y1="${zy.toFixed(1)}" x2="${W - padR}" y2="${zy.toFixed(1)}" stroke="var(--border-md)" stroke-width="1" opacity=".55"/>`
+      + `<text x="${padL - 5}" y="${(zy + 3).toFixed(1)}" font-size="9.5" text-anchor="end" fill="var(--text-mute)">0</text>`;
+  }
+
   // season (or other) boundary markers: a dotted vertical rule drawn midway
   // between the two games it separates, with an optional small label up top
   let divs = "";
@@ -227,7 +236,7 @@ function lineChart(opts) {
       hits += `<circle class="chart-dot" style="--dc:${s.color}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="7" data-tip="${esc(opts.tip(i))}"/>`;
     });
   });
-  return `<svg class="flow-chart" viewBox="0 0 ${W} ${H}" role="img">${grid}${axis}${divs}${ylab}${body}${dots}${hits}</svg>`;
+  return `<svg class="flow-chart" viewBox="0 0 ${W} ${H}" role="img">${grid}${axis}${zeroLine}${divs}${ylab}${body}${dots}${hits}</svg>`;
 }
 
 /* ---- player stat-trend chart (dropdown-switchable) --------------------- */
